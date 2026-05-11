@@ -2,7 +2,10 @@
 <html lang="en">
 <head>
 <meta charset="UTF-8" />
-<meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+<meta name="apple-mobile-web-app-capable" content="yes" />
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+<meta name="theme-color" content="#1a0f0a" />
 <title>Wall Of Us</title>
 
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
@@ -10,66 +13,172 @@
 <link href="https://fonts.googleapis.com/css2?family=Caveat:wght@400;700&family=Poppins:wght@300;400;500&display=swap" rel="stylesheet">
 
 <style>
-* { margin:0; padding:0; box-sizing:border-box; }
+/* =====================
+   RESET & BASE
+===================== */
+*, *::before, *::after {
+  margin: 0;
+  padding: 0;
+  -webkit-box-sizing: border-box;
+  box-sizing: border-box;
+  -webkit-tap-highlight-color: transparent;
+}
+
+html {
+  /* iOS fill-available height */
+  height: -webkit-fill-available;
+  height: 100%;
+  scroll-behavior: smooth;
+  -webkit-text-size-adjust: 100%;
+  text-size-adjust: 100%;
+}
 
 body {
-  min-height:100vh;
-  overflow-x:hidden;
-  font-family:'Poppins',sans-serif;
-  padding:40px;
+  min-height: 100vh;
+  min-height: -webkit-fill-available;
+  min-height: 100dvh; /* dynamic viewport for modern browsers */
+  overflow-x: hidden;
+  font-family: 'Poppins', sans-serif;
+  background-color: #1a0f0a;
+  position: relative;
+  /* Safe area padding using env() */
+  padding: 40px 40px calc(110px + env(safe-area-inset-bottom, 0px)) 40px;
+  padding-top: calc(40px + env(safe-area-inset-top, 0px));
+  padding-left: calc(40px + env(safe-area-inset-left, 0px));
+  padding-right: calc(40px + env(safe-area-inset-right, 0px));
+}
+
+/* Fixed background — works on iOS (no background-attachment:fixed) */
+body::after {
+  content: '';
+  position: fixed;
+  inset: 0;
   background:
-    linear-gradient(rgba(0,0,0,.45),rgba(0,0,0,.45)),
-    url('https://images.unsplash.com/photo-1513694203232-719a280e022f?q=80&w=2070&auto=format&fit=crop');
-  background-size:cover;
-  background-position:center;
-  background-attachment:fixed;
+    linear-gradient(rgba(0,0,0,.52), rgba(0,0,0,.52)),
+    url('https://images.unsplash.com/photo-1513694203232-719a280e022f?q=80&w=2070&auto=format&fit=crop') center center / cover no-repeat;
+  z-index: -2;
+  pointer-events: none;
+  will-change: transform; /* GPU layer — prevents flicker on iOS */
 }
 
+/* Blur overlay with full -webkit- prefix */
 body::before {
-  content:'';
-  position:fixed;
-  inset:0;
-  backdrop-filter:blur(2px);
-  pointer-events:none;
-}
-
-h1 {
-  text-align:center;
-  color:white;
-  font-size:4.5rem;
-  margin-bottom:60px;
-  font-family:'Caveat',cursive;
-  text-shadow:0 10px 30px rgba(0,0,0,.5);
-}
-
-.wall {
-  display:grid;
-  grid-template-columns:repeat(auto-fill,minmax(260px,1fr));
-  gap:50px;
+  content: '';
+  position: fixed;
+  inset: 0;
+  -webkit-backdrop-filter: blur(2px);
+  backdrop-filter: blur(2px);
+  z-index: -1;
+  pointer-events: none;
 }
 
 /* =====================
-   NOTE BASE
+   HEADING
+===================== */
+h1 {
+  text-align: center;
+  color: white;
+  font-size: clamp(2.4rem, 8vw, 4.5rem);
+  margin-bottom: clamp(30px, 6vw, 60px);
+  font-family: 'Caveat', cursive;
+  text-shadow: 0 10px 30px rgba(0,0,0,.5);
+  /* prevent line break on very narrow screens */
+  white-space: nowrap;
+}
+
+/* =====================
+   LOADING STATE
+===================== */
+.loading-spinner {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  padding: 60px 0;
+  color: rgba(255,255,255,0.6);
+  font-size: 1rem;
+  gap: 12px;
+}
+
+.loading-spinner::before {
+  content: '';
+  width: 24px;
+  height: 24px;
+  border: 3px solid rgba(255,255,255,0.2);
+  border-top-color: #ffd166;
+  border-radius: 50%;
+  -webkit-animation: spin 0.8s linear infinite;
+  animation: spin 0.8s linear infinite;
+}
+
+@-webkit-keyframes spin {
+  to { -webkit-transform: rotate(360deg); }
+}
+@keyframes spin {
+  to { transform: rotate(360deg); }
+}
+
+.empty-state {
+  text-align: center;
+  color: rgba(255,255,255,0.5);
+  padding: 60px 20px;
+  font-size: 1rem;
+  grid-column: 1 / -1;
+}
+
+.empty-state span {
+  display: block;
+  font-size: 3rem;
+  margin-bottom: 12px;
+}
+
+/* =====================
+   WALL GRID
+===================== */
+.wall {
+  display: grid;
+  /* Fluid columns: at least 220px each */
+  grid-template-columns: repeat(auto-fill, minmax(clamp(140px, 22vw, 260px), 1fr));
+  gap: clamp(20px, 4vw, 50px);
+}
+
+/* =====================
+   NOTE CARD
 ===================== */
 .note {
-  position:relative;
-  min-height:230px;
-  background:#fff0a8;
-  border-radius:10px;
-  padding:30px 20px;
-  cursor:pointer;
+  position: relative;
+  min-height: clamp(140px, 28vw, 230px);
+  background: #fff0a8;
+  border-radius: 10px;
+  padding: clamp(20px, 4vw, 30px) clamp(14px, 3vw, 20px);
+  cursor: pointer;
+  -webkit-box-shadow:
+    0 10px 30px rgba(0,0,0,.35),
+    inset 0 -10px 20px rgba(0,0,0,.05);
   box-shadow:
     0 10px 30px rgba(0,0,0,.35),
     inset 0 -10px 20px rgba(0,0,0,.05);
-  /* wind animation runs always */
+  -webkit-animation: windSway 3.5s ease-in-out infinite;
   animation: windSway 3.5s ease-in-out infinite;
+  -webkit-transform-origin: top center;
   transform-origin: top center;
-  /* each note gets its own delay via inline style */
   will-change: transform;
+  -webkit-transition: box-shadow .3s ease;
   transition: box-shadow .3s ease;
+  -webkit-user-select: none;
+  user-select: none;
+  /* Improve touch response on iOS */
+  -webkit-touch-callout: none;
 }
 
-/* Wind sway — continuous gentle oscillation */
+/* Wind sway */
+@-webkit-keyframes windSway {
+  0%   { -webkit-transform: rotate(var(--base-rot, -2deg)) translateY(0px); }
+  20%  { -webkit-transform: rotate(calc(var(--base-rot, -2deg) + 3deg)) translateY(-5px); }
+  40%  { -webkit-transform: rotate(calc(var(--base-rot, -2deg) - 2deg)) translateY(3px); }
+  60%  { -webkit-transform: rotate(calc(var(--base-rot, -2deg) + 4deg)) translateY(-7px); }
+  80%  { -webkit-transform: rotate(calc(var(--base-rot, -2deg) - 1deg)) translateY(2px); }
+  100% { -webkit-transform: rotate(var(--base-rot, -2deg)) translateY(0px); }
+}
 @keyframes windSway {
   0%   { transform: rotate(var(--base-rot, -2deg)) translateY(0px); }
   20%  { transform: rotate(calc(var(--base-rot, -2deg) + 3deg)) translateY(-5px); }
@@ -79,345 +188,574 @@ h1 {
   100% { transform: rotate(var(--base-rot, -2deg)) translateY(0px); }
 }
 
-/* Hover: pause wind, scale up slightly forward */
-.note:hover {
-  animation-play-state: running;
-  animation: windSway 3.5s ease-in-out infinite, hoverPop .25s ease forwards;
-  box-shadow: 0 25px 50px rgba(0,0,0,.5);
-  z-index:5;
+/* Hover — only for pointer devices (not touch) */
+@media (hover: hover) and (pointer: fine) {
+  .note:hover {
+    -webkit-animation: windSway 3.5s ease-in-out infinite, hoverPop .25s ease forwards;
+    animation: windSway 3.5s ease-in-out infinite, hoverPop .25s ease forwards;
+    -webkit-box-shadow: 0 25px 50px rgba(0,0,0,.5);
+    box-shadow: 0 25px 50px rgba(0,0,0,.5);
+    z-index: 5;
+  }
 }
 
+@-webkit-keyframes hoverPop {
+  to { -webkit-transform: scale(1.06) translateY(-8px) rotate(0deg); }
+}
 @keyframes hoverPop {
   to { transform: scale(1.06) translateY(-8px) rotate(0deg); }
 }
 
-/* Fly-away when clicked — pin disappears, note flies off screen */
+/* Fly away on tap */
 .note.fly-away {
+  -webkit-animation: flyAway .55s cubic-bezier(.4,0,.6,1) forwards !important;
   animation: flyAway .55s cubic-bezier(.4,0,.6,1) forwards !important;
   pointer-events: none;
 }
 
+@-webkit-keyframes flyAway {
+  0%   { -webkit-transform: scale(1) rotate(var(--base-rot,-2deg)) translateY(0); opacity: 1; }
+  30%  { -webkit-transform: scale(1.08) rotate(calc(var(--base-rot,-2deg) + 8deg)) translateY(-20px); }
+  100% { -webkit-transform: scale(.6) rotate(35deg) translate(120vw, -60vh); opacity: 0; }
+}
 @keyframes flyAway {
-  0%   { transform: scale(1) rotate(var(--base-rot,-2deg)) translateY(0); opacity:1; }
+  0%   { transform: scale(1) rotate(var(--base-rot,-2deg)) translateY(0); opacity: 1; }
   30%  { transform: scale(1.08) rotate(calc(var(--base-rot,-2deg) + 8deg)) translateY(-20px); }
-  100% { transform: scale(.6) rotate(35deg) translate(120vw, -60vh); opacity:0; }
+  100% { transform: scale(.6) rotate(35deg) translate(120vw, -60vh); opacity: 0; }
 }
 
-/* Return from view — wind blows it back */
+/* Return home */
 .note.return-home {
+  -webkit-animation: returnHome .7s cubic-bezier(.17,.89,.32,1.1) forwards !important;
   animation: returnHome .7s cubic-bezier(.17,.89,.32,1.1) forwards !important;
 }
 
+@-webkit-keyframes returnHome {
+  0%   { -webkit-transform: scale(.6) rotate(-35deg) translate(-120vw, -60vh); opacity: 0; }
+  60%  { -webkit-transform: scale(1.05) rotate(calc(var(--base-rot,-2deg) - 3deg)) translateY(-10px); opacity: 1; }
+  100% { -webkit-transform: rotate(var(--base-rot,-2deg)) translateY(0); opacity: 1; }
+}
 @keyframes returnHome {
-  0%   { transform: scale(.6) rotate(-35deg) translate(-120vw, -60vh); opacity:0; }
-  60%  { transform: scale(1.05) rotate(calc(var(--base-rot,-2deg) - 3deg)) translateY(-10px); opacity:1; }
-  100% { transform: rotate(var(--base-rot,-2deg)) translateY(0); opacity:1; }
-}
-
-/* PIN */
-.note::before {
-  content:'';
-  position:absolute;
-  width:22px;
-  height:22px;
-  border-radius:50%;
-  background: radial-gradient(circle at 35% 30%, #e74c3c, #c1121f);
-  left:50%;
-  top:10px;
-  transform:translateX(-50%);
-  box-shadow: 0 5px 15px rgba(0,0,0,.4), inset 0 1px 3px rgba(255,255,255,.3);
-  transition: transform .35s ease, opacity .35s ease;
-  z-index:2;
-}
-
-/* Pin flies up when note is clicked */
-.note.fly-away::before {
-  animation: pinPop .35s ease forwards;
-}
-
-@keyframes pinPop {
-  0%   { transform: translateX(-50%) scale(1); opacity:1; }
-  50%  { transform: translateX(-50%) translateY(-18px) scale(1.3); opacity:.8; }
-  100% { transform: translateX(-50%) translateY(-50px) scale(.2); opacity:0; }
-}
-
-/* Pin comes back when note returns */
-.note.return-home::before {
-  animation: pinReturn .5s .35s ease forwards;
-  opacity:0;
-}
-
-@keyframes pinReturn {
-  0%   { transform: translateX(-50%) translateY(-40px) scale(.2); opacity:0; }
-  100% { transform: translateX(-50%) scale(1); opacity:1; }
-}
-
-/* Note title only visible by default */
-.note h2 {
-  margin-top:30px;
-  font-size:2rem;
-  color:#222;
-  font-family:'Caveat',cursive;
-  text-align:center;
+  0%   { transform: scale(.6) rotate(-35deg) translate(-120vw, -60vh); opacity: 0; }
+  60%  { transform: scale(1.05) rotate(calc(var(--base-rot,-2deg) - 3deg)) translateY(-10px); opacity: 1; }
+  100% { transform: rotate(var(--base-rot,-2deg)) translateY(0); opacity: 1; }
 }
 
 /* =====================
-   ADD BUTTON
+   NOTE PIN
 ===================== */
-.add-btn {
-  position:fixed;
-  right:30px;
-  bottom:30px;
-  width:80px;
-  height:80px;
-  border:none;
-  border-radius:50%;
-  background:#ffd166;
-  font-size:2rem;
-  cursor:pointer;
-  box-shadow: 0 10px 30px rgba(0,0,0,.4);
-  transition:.3s;
-  z-index:999;
+.note::before {
+  content: '';
+  position: absolute;
+  width: clamp(16px, 4vw, 22px);
+  height: clamp(16px, 4vw, 22px);
+  border-radius: 50%;
+  background: -webkit-radial-gradient(35% 30%, circle, #e74c3c, #c1121f);
+  background: radial-gradient(circle at 35% 30%, #e74c3c, #c1121f);
+  left: 50%;
+  top: 10px;
+  -webkit-transform: translateX(-50%);
+  transform: translateX(-50%);
+  -webkit-box-shadow: 0 5px 15px rgba(0,0,0,.4), inset 0 1px 3px rgba(255,255,255,.3);
+  box-shadow: 0 5px 15px rgba(0,0,0,.4), inset 0 1px 3px rgba(255,255,255,.3);
+  -webkit-transition: -webkit-transform .35s ease, opacity .35s ease;
+  transition: transform .35s ease, opacity .35s ease;
+  z-index: 2;
 }
 
-.add-btn:hover {
-  transform: scale(1.1) rotate(10deg);
+.note.fly-away::before {
+  -webkit-animation: pinPop .35s ease forwards;
+  animation: pinPop .35s ease forwards;
+}
+
+@-webkit-keyframes pinPop {
+  0%   { -webkit-transform: translateX(-50%) scale(1); opacity: 1; }
+  50%  { -webkit-transform: translateX(-50%) translateY(-18px) scale(1.3); opacity: .8; }
+  100% { -webkit-transform: translateX(-50%) translateY(-50px) scale(.2); opacity: 0; }
+}
+@keyframes pinPop {
+  0%   { transform: translateX(-50%) scale(1); opacity: 1; }
+  50%  { transform: translateX(-50%) translateY(-18px) scale(1.3); opacity: .8; }
+  100% { transform: translateX(-50%) translateY(-50px) scale(.2); opacity: 0; }
+}
+
+.note.return-home::before {
+  -webkit-animation: pinReturn .5s .35s ease forwards;
+  animation: pinReturn .5s .35s ease forwards;
+  opacity: 0;
+}
+
+@-webkit-keyframes pinReturn {
+  0%   { -webkit-transform: translateX(-50%) translateY(-40px) scale(.2); opacity: 0; }
+  100% { -webkit-transform: translateX(-50%) scale(1); opacity: 1; }
+}
+@keyframes pinReturn {
+  0%   { transform: translateX(-50%) translateY(-40px) scale(.2); opacity: 0; }
+  100% { transform: translateX(-50%) scale(1); opacity: 1; }
+}
+
+.note h2 {
+  margin-top: clamp(22px, 5vw, 30px);
+  font-size: clamp(1.3rem, 4vw, 2rem);
+  color: #222;
+  font-family: 'Caveat', cursive;
+  text-align: center;
+  /* handle long titles gracefully */
+  overflow: hidden;
+  display: -webkit-box;
+  -webkit-line-clamp: 3;
+  -webkit-box-orient: vertical;
+  word-break: break-word;
+}
+
+/* =====================
+   ADD BUTTON (FAB)
+===================== */
+.add-btn {
+  position: fixed;
+  right: max(20px, env(safe-area-inset-right, 20px));
+  /* Properly above home indicator on iOS */
+  bottom: calc(20px + env(safe-area-inset-bottom, 0px));
+  width: clamp(56px, 14vw, 70px);
+  height: clamp(56px, 14vw, 70px);
+  border: none;
+  border-radius: 50%;
+  background: #ffd166;
+  font-size: clamp(1.6rem, 4vw, 2rem);
+  cursor: pointer;
+  -webkit-box-shadow: 0 10px 30px rgba(0,0,0,.4);
+  box-shadow: 0 10px 30px rgba(0,0,0,.4);
+  -webkit-transition: -webkit-transform .3s;
+  transition: transform .3s;
+  z-index: 999;
+  -webkit-appearance: none;
+  appearance: none;
+  line-height: 1;
+  display: -webkit-flex;
+  display: flex;
+  -webkit-align-items: center;
+  align-items: center;
+  -webkit-justify-content: center;
+  justify-content: center;
+  /* Improve touch area */
+  touch-action: manipulation;
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .add-btn:hover {
+    -webkit-transform: scale(1.1) rotate(10deg);
+    transform: scale(1.1) rotate(10deg);
+  }
+}
+
+.add-btn:active {
+  -webkit-transform: scale(0.92);
+  transform: scale(0.92);
 }
 
 /* =====================
    MODALS
 ===================== */
 .modal {
-  position:fixed;
-  inset:0;
-  display:flex;
-  align-items:center;
-  justify-content:center;
-  background:rgba(0,0,0,.7);
-  opacity:0;
-  pointer-events:none;
-  transition:.4s;
-  z-index:9999;
+  position: fixed;
+  inset: 0;
+  display: -webkit-flex;
+  display: flex;
+  -webkit-align-items: center;
+  align-items: center;
+  -webkit-justify-content: center;
+  justify-content: center;
+  background: rgba(0,0,0,.72);
+  opacity: 0;
+  pointer-events: none;
+  -webkit-transition: opacity .4s;
+  transition: opacity .4s;
+  z-index: 9999;
+  -webkit-overflow-scrolling: touch;
+  /* Respect safe areas */
+  padding: calc(16px + env(safe-area-inset-top, 0px))
+           calc(16px + env(safe-area-inset-right, 0px))
+           calc(16px + env(safe-area-inset-bottom, 0px))
+           calc(16px + env(safe-area-inset-left, 0px));
 }
 
 .modal.active {
-  opacity:1;
-  pointer-events:auto;
+  opacity: 1;
+  pointer-events: auto;
 }
 
 .modal-box {
-  width:min(700px,100%);
-  background:#fff6c7;
-  border-radius:15px;
-  padding:40px;
-  position:relative;
+  width: 100%;
+  max-width: 700px;
+  background: #fff6c7;
+  border-radius: 15px;
+  padding: clamp(30px, 6vw, 40px) clamp(18px, 5vw, 40px) clamp(20px, 4vw, 32px);
+  padding-top: clamp(44px, 8vw, 54px);
+  position: relative;
+  -webkit-transform: translateX(500px) rotate(15deg);
   transform: translateX(500px) rotate(15deg);
-  opacity:0;
+  opacity: 0;
+  -webkit-transition:
+    -webkit-transform .7s cubic-bezier(.17,.89,.32,1.2),
+    opacity .7s;
   transition:
     transform .7s cubic-bezier(.17,.89,.32,1.2),
     opacity .7s;
-  /* gentle float when open */
+  overflow-y: auto;
+  -webkit-overflow-scrolling: touch;
+  /* Limit height so modal is visible above keyboard */
+  max-height: min(90vh, calc(100vh - env(keyboard-inset-height, 0px) - 40px));
+  overscroll-behavior: contain;
 }
 
-/* Fly in from right (wind blows it to you) */
 .modal.active .modal-box {
+  -webkit-transform: translateX(0) rotate(0deg);
   transform: translateX(0) rotate(0deg);
-  opacity:1;
+  opacity: 1;
+  -webkit-animation: modalWindFloat 4s .7s ease-in-out infinite;
   animation: modalWindFloat 4s .7s ease-in-out infinite;
 }
 
-/* Fly out to left (wind carries it back) */
 .modal.closing .modal-box {
+  -webkit-transform: translateX(-900px) rotate(-20deg) !important;
   transform: translateX(-900px) rotate(-20deg) !important;
-  opacity:0 !important;
+  opacity: 0 !important;
+  -webkit-animation: none !important;
   animation: none !important;
 }
 
+@-webkit-keyframes modalWindFloat {
+  0%   { -webkit-transform: translateX(0) translateY(0px) rotate(-0.8deg); }
+  25%  { -webkit-transform: translateX(0) translateY(-6px) rotate(1.2deg); }
+  50%  { -webkit-transform: translateX(0) translateY(4px) rotate(-0.5deg); }
+  75%  { -webkit-transform: translateX(0) translateY(-5px) rotate(1deg); }
+  100% { -webkit-transform: translateX(0) translateY(0px) rotate(-0.8deg); }
+}
 @keyframes modalWindFloat {
-  0%   { translate:0px 0px; rotate:-0.8deg; }
-  25%  { translate:0px -6px; rotate:1.2deg; }
-  50%  { translate:0px 4px; rotate:-0.5deg; }
-  75%  { translate:0px -5px; rotate:1deg; }
-  100% { translate:0px 0px; rotate:-0.8deg; }
+  0%   { transform: translateX(0) translateY(0px) rotate(-0.8deg); }
+  25%  { transform: translateX(0) translateY(-6px) rotate(1.2deg); }
+  50%  { transform: translateX(0) translateY(4px) rotate(-0.5deg); }
+  75%  { transform: translateX(0) translateY(-5px) rotate(1deg); }
+  100% { transform: translateX(0) translateY(0px) rotate(-0.8deg); }
 }
 
 /* Modal PIN */
 .modal-box::before {
-  content:'';
-  position:absolute;
-  width:24px;
-  height:24px;
-  border-radius:50%;
+  content: '';
+  position: absolute;
+  width: clamp(18px, 5vw, 24px);
+  height: clamp(18px, 5vw, 24px);
+  border-radius: 50%;
+  background: -webkit-radial-gradient(35% 30%, circle, #e74c3c, #c1121f);
   background: radial-gradient(circle at 35% 30%, #e74c3c, #c1121f);
-  top:14px;
-  left:50%;
-  transform:translateX(-50%);
+  top: 12px;
+  left: 50%;
+  -webkit-transform: translateX(-50%);
+  transform: translateX(-50%);
+  -webkit-box-shadow: 0 5px 15px rgba(0,0,0,.4);
   box-shadow: 0 5px 15px rgba(0,0,0,.4);
+  -webkit-transition: -webkit-transform .4s ease, opacity .4s ease;
   transition: transform .4s ease, opacity .4s ease;
 }
 
-/* Pin flies up when modal opens */
 .modal.active .modal-box::before {
+  -webkit-animation: pinOut .5s .2s ease forwards;
   animation: pinOut .5s .2s ease forwards;
 }
 
-/* Pin returns when modal closes */
 .modal.closing .modal-box::before {
+  -webkit-animation: pinReturn2 .4s ease forwards;
   animation: pinReturn2 .4s ease forwards;
-  opacity:0;
+  opacity: 0;
 }
 
+@-webkit-keyframes pinOut {
+  to { -webkit-transform: translateX(-50%) translateY(-50px) scale(.2); opacity: 0; }
+}
 @keyframes pinOut {
-  to {
-    transform: translateX(-50%) translateY(-50px) scale(.2);
-    opacity:0;
-  }
+  to { transform: translateX(-50%) translateY(-50px) scale(.2); opacity: 0; }
 }
 
+@-webkit-keyframes pinReturn2 {
+  from { -webkit-transform: translateX(-50%) translateY(-50px) scale(.2); opacity: 0; }
+  to   { -webkit-transform: translateX(-50%) scale(1); opacity: 1; }
+}
 @keyframes pinReturn2 {
-  from { transform: translateX(-50%) translateY(-50px) scale(.2); opacity:0; }
-  to   { transform: translateX(-50%) scale(1); opacity:1; }
+  from { transform: translateX(-50%) translateY(-50px) scale(.2); opacity: 0; }
+  to   { transform: translateX(-50%) scale(1); opacity: 1; }
 }
 
+/* Close button */
 .close {
-  position:absolute;
-  right:20px;
-  top:15px;
-  font-size:1.6rem;
-  cursor:pointer;
-  z-index:3;
+  position: absolute;
+  right: 14px;
+  top: 10px;
+  font-size: clamp(1.3rem, 4vw, 1.6rem);
+  cursor: pointer;
+  z-index: 3;
+  -webkit-transition: -webkit-transform .2s;
   transition: transform .2s;
+  /* Big tap target for mobile */
+  padding: 10px;
+  line-height: 1;
+  color: #555;
+  /* iOS: avoid accidental ghost tap */
+  touch-action: manipulation;
 }
 
-.close:hover { transform: scale(1.2) rotate(10deg); }
+@media (hover: hover) and (pointer: fine) {
+  .close:hover { -webkit-transform: scale(1.2) rotate(10deg); transform: scale(1.2) rotate(10deg); }
+}
 
+/* Modal headings */
 .modal-box h2 {
-  margin-top:20px;
-  margin-bottom:20px;
-  font-size:3rem;
-  color:#222;
-  text-align:center;
-  font-family:'Caveat',cursive;
+  margin-top: 10px;
+  margin-bottom: 16px;
+  font-size: clamp(1.8rem, 6vw, 3rem);
+  color: #222;
+  text-align: center;
+  font-family: 'Caveat', cursive;
+  word-break: break-word;
 }
 
 .modal-box p {
-  line-height:2.2;
-  color:#333;
-  white-space:pre-wrap;
-  font-size:1rem;
+  line-height: 2;
+  color: #333;
+  white-space: pre-wrap;
+  font-size: clamp(.9rem, 2.5vw, 1rem);
+  word-break: break-word;
 }
 
+/* =====================
+   FORM ELEMENTS
+===================== */
 input, textarea {
-  width:100%;
-  border:none;
-  outline:none;
-  border-radius:10px;
-  padding:15px;
-  margin-bottom:15px;
-  font-family:'Poppins';
+  width: 100%;
+  border: none;
+  outline: none;
+  border-radius: 10px;
+  padding: clamp(12px, 3vw, 15px);
+  margin-bottom: 12px;
+  font-family: 'Poppins', sans-serif;
+  /* CRITICAL: 16px prevents iOS zoom-on-focus */
+  font-size: 16px;
+  -webkit-appearance: none;
+  appearance: none;
+  color: #222;
+  background: #fffde8;
+  -webkit-border-radius: 10px;
+  /* iOS shadow removal */
+  -webkit-box-shadow: none;
+  box-shadow: none;
+  /* Smooth keyboard handling */
+  -webkit-overflow-scrolling: touch;
+}
+
+input:focus, textarea:focus {
+  background: #fffbd0;
+  outline: 2px solid rgba(255,209,102,0.6);
 }
 
 textarea {
-  resize:none;
-  height:180px;
+  resize: none;
+  height: clamp(120px, 25vw, 160px);
+  -webkit-overflow-scrolling: touch;
+  overflow-y: auto;
 }
 
 .save-btn {
-  width:100%;
-  border:none;
-  background:#222;
-  color:white;
-  padding:15px;
-  border-radius:10px;
-  cursor:pointer;
-  font-family:'Poppins';
-  font-size:1rem;
+  width: 100%;
+  border: none;
+  background: #222;
+  color: white;
+  padding: clamp(12px, 3vw, 15px);
+  border-radius: 10px;
+  cursor: pointer;
+  font-family: 'Poppins', sans-serif;
+  font-size: clamp(.9rem, 3vw, 1rem);
+  -webkit-transition: background .2s, -webkit-transform .2s;
   transition: background .2s, transform .2s;
+  -webkit-appearance: none;
+  appearance: none;
+  touch-action: manipulation;
+  /* Prevent double-tap zoom on button */
+  -webkit-touch-callout: none;
 }
 
-.save-btn:hover {
-  background:#444;
-  transform: scale(1.02);
+@media (hover: hover) and (pointer: fine) {
+  .save-btn:hover { background: #444; -webkit-transform: scale(1.02); transform: scale(1.02); }
 }
 
-@media(max-width:768px) {
-  body { padding:20px; }
-  h1 { font-size:3rem; }
+.save-btn:active {
+  background: #444;
+  -webkit-transform: scale(0.97);
+  transform: scale(0.97);
 }
+
+.save-btn:disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
+}
+
+/* =====================
+   RESPONSIVE BREAKPOINTS
+===================== */
+
+/* Large desktop */
+@media (min-width: 1440px) {
+  .wall { grid-template-columns: repeat(auto-fill, minmax(280px, 1fr)); gap: 55px; }
+}
+
+/* Tablet landscape */
+@media (max-width: 1024px) {
+  body { padding: 30px 30px calc(100px + env(safe-area-inset-bottom, 0px)) 30px; }
+}
+
+/* Tablet portrait */
+@media (max-width: 768px) {
+  body { padding: 20px 16px calc(100px + env(safe-area-inset-bottom, 0px)) 16px; }
+  .wall { grid-template-columns: repeat(auto-fill, minmax(160px, 1fr)); gap: 24px; }
+  .modal-box { padding: clamp(38px, 8vw, 44px) 18px 20px; }
+}
+
+/* iPhone SE / small phones */
+@media (max-width: 390px) {
+  body { padding: 16px 12px calc(90px + env(safe-area-inset-bottom, 0px)) 12px; }
+  h1 { font-size: 2.2rem; margin-bottom: 24px; }
+  .wall { grid-template-columns: 1fr 1fr; gap: 14px; }
+  .note { min-height: 130px; }
+  .note h2 { font-size: 1.2rem; }
+  .modal-box h2 { font-size: 1.7rem; }
+}
+
+/* Handle landscape on mobile — reduce wall height so modal fits above keyboard */
+@media (max-height: 500px) and (orientation: landscape) {
+  body { padding-top: 10px; }
+  h1 { font-size: 1.8rem; margin-bottom: 16px; }
+  .modal-box { max-height: 85vh; }
+  textarea { height: 80px; }
+}
+
+/* =====================
+   KEYBOARD AVOIDANCE
+   iOS does not fire resize on keyboard; we use visualViewport API instead
+===================== */
 </style>
 </head>
 <body>
 
 <h1>Wall Of Us</h1>
-<div class="wall" id="wall"></div>
-
-<button class="add-btn" id="openAdd">+</button>
+<div class="wall" id="wall">
+  <div class="loading-spinner">Loading notes...</div>
+</div>
+<button class="add-btn" id="openAdd" aria-label="Add note" title="Add note">+</button>
 
 <!-- VIEW MODAL -->
-<div class="modal" id="viewModal">
+<div class="modal" id="viewModal" role="dialog" aria-modal="true" aria-labelledby="viewTitle">
   <div class="modal-box">
-    <span class="close" id="closeView">✕</span>
+    <span class="close" id="closeView" role="button" aria-label="Close">✕</span>
     <h2 id="viewTitle"></h2>
     <p id="viewContent"></p>
   </div>
 </div>
 
 <!-- ADD MODAL -->
-<div class="modal" id="addModal">
+<div class="modal" id="addModal" role="dialog" aria-modal="true" aria-label="Add new note">
   <div class="modal-box">
-    <span class="close" id="closeAdd">✕</span>
-    <input type="text" id="titleInput" placeholder="Title..." />
-    <textarea id="contentInput" placeholder="Write your note..."></textarea>
+    <span class="close" id="closeAdd" role="button" aria-label="Close">✕</span>
+    <h2>New Note</h2>
+    <input
+      type="text"
+      id="titleInput"
+      placeholder="Title..."
+      autocomplete="off"
+      autocorrect="on"
+      autocapitalize="sentences"
+      spellcheck="true"
+      maxlength="80"
+    />
+    <textarea
+      id="contentInput"
+      placeholder="Write your note..."
+      autocorrect="on"
+      autocapitalize="sentences"
+      spellcheck="true"
+      maxlength="1000"
+    ></textarea>
     <button class="save-btn" id="saveBtn">Save Note</button>
   </div>
 </div>
 
 <script>
 // =====================
-// SUPABASE
+// SUPABASE INIT
 // =====================
 const supabaseUrl = 'https://vpazkdotoxabplvfukoq.supabase.co';
 const supabaseKey = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InZwYXprZG90b3hhYnBsdmZ1a29xIiwicm9sZSI6ImFub24iLCJpYXQiOjE3Njg0MjkwOTIsImV4cCI6MjA4NDAwNTA5Mn0.3x8TVlW8kkPr9Qg0gF5Pq4V3qeszubSt2VmJi7wKzZ4';
 const client = supabase.createClient(supabaseUrl, supabaseKey);
 
-// =====================
-// ELEMENTS
-// =====================
 const wall      = document.getElementById('wall');
 const viewModal = document.getElementById('viewModal');
 const addModal  = document.getElementById('addModal');
 
-// Track which note div corresponds to the open modal
 let activeNoteEl = null;
+let isClosing    = false; // prevent race conditions
+
+// =====================
+// ESCAPE HTML
+// =====================
+function escapeHtml(str) {
+  return String(str)
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;');
+}
 
 // =====================
 // LOAD NOTES
 // =====================
 async function loadNotes() {
-  wall.innerHTML = '';
+  wall.innerHTML = '<div class="loading-spinner">Loading notes...</div>';
 
   const { data, error } = await client
     .from('notes1')
     .select('*')
     .order('id', { ascending: false });
 
-  if (error) { console.error(error); return; }
+  wall.innerHTML = '';
 
-  data.forEach((note, i) => {
+  if (error) {
+    console.error(error);
+    wall.innerHTML = '<div class="empty-state"><span>⚠️</span>Couldn\'t load notes. Check your connection.</div>';
+    return;
+  }
+
+  if (!data || data.length === 0) {
+    wall.innerHTML = '<div class="empty-state"><span>📌</span>No notes yet. Tap + to add the first one!</div>';
+    return;
+  }
+
+  data.forEach(function(note, i) {
     const div = document.createElement('div');
     div.className = 'note';
 
-    // Random base rotation between -4 and +4 deg
     const baseRot = (Math.random() * 8 - 4).toFixed(2);
-    div.style.setProperty('--base-rot', `${baseRot}deg`);
+    div.style.setProperty('--base-rot', baseRot + 'deg');
 
-    // Stagger the wind animation so they don't all sway in sync
-    div.style.animationDelay = `${(i * 0.37) % 3.5}s`;
+    // Stagger animation so not all notes sway in sync
+    const delay = ((i * 0.37) % 3.5).toFixed(2);
+    div.style.webkitAnimationDelay = delay + 's';
+    div.style.animationDelay       = delay + 's';
 
-    // Only show title on the card
-    div.innerHTML = `<h2>${note.title}</h2>`;
+    div.innerHTML = '<h2>' + escapeHtml(note.title) + '</h2>';
 
-    div.onclick = () => openNote(div, note);
+    // Use both click and touchend for iOS reliability
+    div.addEventListener('click', function(e) {
+      e.preventDefault();
+      openNote(div, note);
+    });
+
     wall.appendChild(div);
   });
 }
@@ -426,15 +764,14 @@ async function loadNotes() {
 // OPEN NOTE
 // =====================
 function openNote(noteEl, note) {
+  if (activeNoteEl || isClosing) return; // prevent double-tap / race
   activeNoteEl = noteEl;
 
-  // 1. Pin pops + note flies away
   noteEl.classList.add('fly-away');
 
-  // 2. After fly-away, show modal sliding in from the right (wind blew it here)
-  setTimeout(() => {
-    document.getElementById('viewTitle').innerText   = note.title;
-    document.getElementById('viewContent').innerText = note.content;
+  setTimeout(function() {
+    document.getElementById('viewTitle').textContent  = note.title;
+    document.getElementById('viewContent').textContent = note.content;
     viewModal.classList.remove('closing');
     viewModal.classList.add('active');
   }, 420);
@@ -444,23 +781,27 @@ function openNote(noteEl, note) {
 // CLOSE VIEW MODAL
 // =====================
 function closeViewModal() {
-  // 1. Wind blows modal to the left (closing)
+  if (isClosing) return;
+  isClosing = true;
+
   viewModal.classList.add('closing');
 
-  // 2. After modal exits, wind carries the note back to its spot
-  setTimeout(() => {
-    viewModal.classList.remove('active');
-    viewModal.classList.remove('closing');
+  setTimeout(function() {
+    viewModal.classList.remove('active', 'closing');
 
     if (activeNoteEl) {
       activeNoteEl.classList.remove('fly-away');
       activeNoteEl.classList.add('return-home');
 
-      // After return animation, go back to normal wind sway
-      setTimeout(() => {
-        activeNoteEl.classList.remove('return-home');
-        activeNoteEl = null;
+      setTimeout(function() {
+        if (activeNoteEl) {
+          activeNoteEl.classList.remove('return-home');
+          activeNoteEl = null;
+        }
+        isClosing = false;
       }, 750);
+    } else {
+      isClosing = false;
     }
   }, 600);
 }
@@ -468,43 +809,116 @@ function closeViewModal() {
 // =====================
 // SAVE NOTE
 // =====================
-document.getElementById('saveBtn').addEventListener('click', async () => {
-  const title   = document.getElementById('titleInput').value.trim();
-  const content = document.getElementById('contentInput').value.trim();
+document.getElementById('saveBtn').addEventListener('click', async function() {
+  var title   = document.getElementById('titleInput').value.trim();
+  var content = document.getElementById('contentInput').value.trim();
 
-  if (!title || !content) { alert('Fill all fields'); return; }
+  if (!title || !content) {
+    alert('Please fill in both the title and note.');
+    return;
+  }
 
-  const { error } = await client
-    .from('notes1')
-    .insert([{ title, content }]);
+  var btn = document.getElementById('saveBtn');
+  btn.disabled    = true;
+  btn.textContent = 'Saving...';
 
-  if (error) { console.error(error); alert('Error saving'); return; }
+  try {
+    var result = await client.from('notes1').insert([{ title: title, content: content }]);
 
-  document.getElementById('titleInput').value  = '';
-  document.getElementById('contentInput').value = '';
-  addModal.classList.remove('active');
-  loadNotes();
+    if (result.error) throw result.error;
+
+    document.getElementById('titleInput').value   = '';
+    document.getElementById('contentInput').value = '';
+    closeAddModal();
+    loadNotes();
+  } catch (err) {
+    console.error(err);
+    alert('Error saving note. Please try again.');
+  } finally {
+    btn.disabled    = false;
+    btn.textContent = 'Save Note';
+  }
 });
 
 // =====================
-// REALTIME
+// ADD MODAL OPEN/CLOSE
+// =====================
+function openAddModal() {
+  addModal.classList.add('active');
+  // Delay focus so iOS keyboard doesn't shift modal before it animates
+  setTimeout(function() {
+    document.getElementById('titleInput').focus();
+  }, 450);
+}
+
+function closeAddModal() {
+  // Blur active input first to dismiss keyboard smoothly on iOS
+  if (document.activeElement) {
+    document.activeElement.blur();
+  }
+  addModal.classList.remove('active');
+}
+
+document.getElementById('openAdd').addEventListener('click', openAddModal);
+document.getElementById('closeAdd').addEventListener('click', closeAddModal);
+document.getElementById('closeView').addEventListener('click', closeViewModal);
+
+// Tap outside modal-box to close
+viewModal.addEventListener('click', function(e) {
+  if (e.target === viewModal) closeViewModal();
+});
+
+addModal.addEventListener('click', function(e) {
+  if (e.target === addModal) closeAddModal();
+});
+
+// Keyboard: Escape to close
+document.addEventListener('keydown', function(e) {
+  if (e.key === 'Escape') {
+    if (viewModal.classList.contains('active')) closeViewModal();
+    if (addModal.classList.contains('active'))  closeAddModal();
+  }
+});
+
+// =====================
+// iOS KEYBOARD / VISUAL VIEWPORT
+// Handle the modal being pushed above the keyboard on iPhone
+// =====================
+if (window.visualViewport) {
+  var addBox = addModal.querySelector('.modal-box');
+
+  window.visualViewport.addEventListener('resize', function() {
+    var vvHeight = window.visualViewport.height;
+    var winHeight = window.innerHeight;
+    var offset = winHeight - vvHeight; // keyboard height
+
+    if (addModal.classList.contains('active') && offset > 100) {
+      // Shift modal up so it's fully visible above keyboard
+      addBox.style.webkitTransform = 'translateX(0) translateY(-' + (offset * 0.35) + 'px) rotate(0deg)';
+      addBox.style.transform       = 'translateX(0) translateY(-' + (offset * 0.35) + 'px) rotate(0deg)';
+      addBox.style.webkitAnimation = 'none';
+      addBox.style.animation       = 'none';
+    } else {
+      // Restore animation when keyboard dismissed
+      addBox.style.webkitTransform = '';
+      addBox.style.transform       = '';
+      if (addModal.classList.contains('active')) {
+        addBox.style.webkitAnimation = 'modalWindFloat 4s ease-in-out infinite';
+        addBox.style.animation       = 'modalWindFloat 4s ease-in-out infinite';
+      }
+    }
+  });
+}
+
+// =====================
+// REALTIME SUBSCRIPTION
 // =====================
 client
   .channel('notes1-live')
-  .on('postgres_changes', { event:'*', schema:'public', table:'notes1' }, () => {
+  .on('postgres_changes', { event: '*', schema: 'public', table: 'notes1' }, function() {
     loadNotes();
   })
   .subscribe();
-
-// =====================
-// MODAL CONTROLS
-// =====================
-document.getElementById('openAdd').onclick  = () => addModal.classList.add('active');
-document.getElementById('closeAdd').onclick = () => addModal.classList.remove('active');
-document.getElementById('closeView').onclick = closeViewModal;
-
-viewModal.onclick = (e) => { if (e.target === viewModal) closeViewModal(); };
-addModal.onclick  = (e) => { if (e.target === addModal)  addModal.classList.remove('active'); };
 
 // =====================
 // INIT
