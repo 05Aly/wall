@@ -1,0 +1,515 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+<title>Wall Of Us</title>
+
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Caveat:wght@400;700&family=Poppins:wght@300;400;500&display=swap" rel="stylesheet">
+
+<style>
+* { margin:0; padding:0; box-sizing:border-box; }
+
+body {
+  min-height:100vh;
+  overflow-x:hidden;
+  font-family:'Poppins',sans-serif;
+  padding:40px;
+  background:
+    linear-gradient(rgba(0,0,0,.45),rgba(0,0,0,.45)),
+    url('https://images.unsplash.com/photo-1513694203232-719a280e022f?q=80&w=2070&auto=format&fit=crop');
+  background-size:cover;
+  background-position:center;
+  background-attachment:fixed;
+}
+
+body::before {
+  content:'';
+  position:fixed;
+  inset:0;
+  backdrop-filter:blur(2px);
+  pointer-events:none;
+}
+
+h1 {
+  text-align:center;
+  color:white;
+  font-size:4.5rem;
+  margin-bottom:60px;
+  font-family:'Caveat',cursive;
+  text-shadow:0 10px 30px rgba(0,0,0,.5);
+}
+
+.wall {
+  display:grid;
+  grid-template-columns:repeat(auto-fill,minmax(260px,1fr));
+  gap:50px;
+}
+
+/* =====================
+   NOTE BASE
+===================== */
+.note {
+  position:relative;
+  min-height:230px;
+  background:#fff0a8;
+  border-radius:10px;
+  padding:30px 20px;
+  cursor:pointer;
+  box-shadow:
+    0 10px 30px rgba(0,0,0,.35),
+    inset 0 -10px 20px rgba(0,0,0,.05);
+  /* wind animation runs always */
+  animation: windSway 3.5s ease-in-out infinite;
+  transform-origin: top center;
+  /* each note gets its own delay via inline style */
+  will-change: transform;
+  transition: box-shadow .3s ease;
+}
+
+/* Wind sway — continuous gentle oscillation */
+@keyframes windSway {
+  0%   { transform: rotate(var(--base-rot, -2deg)) translateY(0px); }
+  20%  { transform: rotate(calc(var(--base-rot, -2deg) + 3deg)) translateY(-5px); }
+  40%  { transform: rotate(calc(var(--base-rot, -2deg) - 2deg)) translateY(3px); }
+  60%  { transform: rotate(calc(var(--base-rot, -2deg) + 4deg)) translateY(-7px); }
+  80%  { transform: rotate(calc(var(--base-rot, -2deg) - 1deg)) translateY(2px); }
+  100% { transform: rotate(var(--base-rot, -2deg)) translateY(0px); }
+}
+
+/* Hover: pause wind, scale up slightly forward */
+.note:hover {
+  animation-play-state: running;
+  animation: windSway 3.5s ease-in-out infinite, hoverPop .25s ease forwards;
+  box-shadow: 0 25px 50px rgba(0,0,0,.5);
+  z-index:5;
+}
+
+@keyframes hoverPop {
+  to { transform: scale(1.06) translateY(-8px) rotate(0deg); }
+}
+
+/* Fly-away when clicked — pin disappears, note flies off screen */
+.note.fly-away {
+  animation: flyAway .55s cubic-bezier(.4,0,.6,1) forwards !important;
+  pointer-events: none;
+}
+
+@keyframes flyAway {
+  0%   { transform: scale(1) rotate(var(--base-rot,-2deg)) translateY(0); opacity:1; }
+  30%  { transform: scale(1.08) rotate(calc(var(--base-rot,-2deg) + 8deg)) translateY(-20px); }
+  100% { transform: scale(.6) rotate(35deg) translate(120vw, -60vh); opacity:0; }
+}
+
+/* Return from view — wind blows it back */
+.note.return-home {
+  animation: returnHome .7s cubic-bezier(.17,.89,.32,1.1) forwards !important;
+}
+
+@keyframes returnHome {
+  0%   { transform: scale(.6) rotate(-35deg) translate(-120vw, -60vh); opacity:0; }
+  60%  { transform: scale(1.05) rotate(calc(var(--base-rot,-2deg) - 3deg)) translateY(-10px); opacity:1; }
+  100% { transform: rotate(var(--base-rot,-2deg)) translateY(0); opacity:1; }
+}
+
+/* PIN */
+.note::before {
+  content:'';
+  position:absolute;
+  width:22px;
+  height:22px;
+  border-radius:50%;
+  background: radial-gradient(circle at 35% 30%, #e74c3c, #c1121f);
+  left:50%;
+  top:10px;
+  transform:translateX(-50%);
+  box-shadow: 0 5px 15px rgba(0,0,0,.4), inset 0 1px 3px rgba(255,255,255,.3);
+  transition: transform .35s ease, opacity .35s ease;
+  z-index:2;
+}
+
+/* Pin flies up when note is clicked */
+.note.fly-away::before {
+  animation: pinPop .35s ease forwards;
+}
+
+@keyframes pinPop {
+  0%   { transform: translateX(-50%) scale(1); opacity:1; }
+  50%  { transform: translateX(-50%) translateY(-18px) scale(1.3); opacity:.8; }
+  100% { transform: translateX(-50%) translateY(-50px) scale(.2); opacity:0; }
+}
+
+/* Pin comes back when note returns */
+.note.return-home::before {
+  animation: pinReturn .5s .35s ease forwards;
+  opacity:0;
+}
+
+@keyframes pinReturn {
+  0%   { transform: translateX(-50%) translateY(-40px) scale(.2); opacity:0; }
+  100% { transform: translateX(-50%) scale(1); opacity:1; }
+}
+
+/* Note title only visible by default */
+.note h2 {
+  margin-top:30px;
+  font-size:2rem;
+  color:#222;
+  font-family:'Caveat',cursive;
+  text-align:center;
+}
+
+/* =====================
+   ADD BUTTON
+===================== */
+.add-btn {
+  position:fixed;
+  right:30px;
+  bottom:30px;
+  width:80px;
+  height:80px;
+  border:none;
+  border-radius:50%;
+  background:#ffd166;
+  font-size:2rem;
+  cursor:pointer;
+  box-shadow: 0 10px 30px rgba(0,0,0,.4);
+  transition:.3s;
+  z-index:999;
+}
+
+.add-btn:hover {
+  transform: scale(1.1) rotate(10deg);
+}
+
+/* =====================
+   MODALS
+===================== */
+.modal {
+  position:fixed;
+  inset:0;
+  display:flex;
+  align-items:center;
+  justify-content:center;
+  background:rgba(0,0,0,.7);
+  opacity:0;
+  pointer-events:none;
+  transition:.4s;
+  z-index:9999;
+}
+
+.modal.active {
+  opacity:1;
+  pointer-events:auto;
+}
+
+.modal-box {
+  width:min(700px,100%);
+  background:#fff6c7;
+  border-radius:15px;
+  padding:40px;
+  position:relative;
+  transform: translateX(500px) rotate(15deg);
+  opacity:0;
+  transition:
+    transform .7s cubic-bezier(.17,.89,.32,1.2),
+    opacity .7s;
+  /* gentle float when open */
+}
+
+/* Fly in from right (wind blows it to you) */
+.modal.active .modal-box {
+  transform: translateX(0) rotate(0deg);
+  opacity:1;
+  animation: modalWindFloat 4s .7s ease-in-out infinite;
+}
+
+/* Fly out to left (wind carries it back) */
+.modal.closing .modal-box {
+  transform: translateX(-900px) rotate(-20deg) !important;
+  opacity:0 !important;
+  animation: none !important;
+}
+
+@keyframes modalWindFloat {
+  0%   { translate:0px 0px; rotate:-0.8deg; }
+  25%  { translate:0px -6px; rotate:1.2deg; }
+  50%  { translate:0px 4px; rotate:-0.5deg; }
+  75%  { translate:0px -5px; rotate:1deg; }
+  100% { translate:0px 0px; rotate:-0.8deg; }
+}
+
+/* Modal PIN */
+.modal-box::before {
+  content:'';
+  position:absolute;
+  width:24px;
+  height:24px;
+  border-radius:50%;
+  background: radial-gradient(circle at 35% 30%, #e74c3c, #c1121f);
+  top:14px;
+  left:50%;
+  transform:translateX(-50%);
+  box-shadow: 0 5px 15px rgba(0,0,0,.4);
+  transition: transform .4s ease, opacity .4s ease;
+}
+
+/* Pin flies up when modal opens */
+.modal.active .modal-box::before {
+  animation: pinOut .5s .2s ease forwards;
+}
+
+/* Pin returns when modal closes */
+.modal.closing .modal-box::before {
+  animation: pinReturn2 .4s ease forwards;
+  opacity:0;
+}
+
+@keyframes pinOut {
+  to {
+    transform: translateX(-50%) translateY(-50px) scale(.2);
+    opacity:0;
+  }
+}
+
+@keyframes pinReturn2 {
+  from { transform: translateX(-50%) translateY(-50px) scale(.2); opacity:0; }
+  to   { transform: translateX(-50%) scale(1); opacity:1; }
+}
+
+.close {
+  position:absolute;
+  right:20px;
+  top:15px;
+  font-size:1.6rem;
+  cursor:pointer;
+  z-index:3;
+  transition: transform .2s;
+}
+
+.close:hover { transform: scale(1.2) rotate(10deg); }
+
+.modal-box h2 {
+  margin-top:20px;
+  margin-bottom:20px;
+  font-size:3rem;
+  color:#222;
+  text-align:center;
+  font-family:'Caveat',cursive;
+}
+
+.modal-box p {
+  line-height:2.2;
+  color:#333;
+  white-space:pre-wrap;
+  font-size:1rem;
+}
+
+input, textarea {
+  width:100%;
+  border:none;
+  outline:none;
+  border-radius:10px;
+  padding:15px;
+  margin-bottom:15px;
+  font-family:'Poppins';
+}
+
+textarea {
+  resize:none;
+  height:180px;
+}
+
+.save-btn {
+  width:100%;
+  border:none;
+  background:#222;
+  color:white;
+  padding:15px;
+  border-radius:10px;
+  cursor:pointer;
+  font-family:'Poppins';
+  font-size:1rem;
+  transition: background .2s, transform .2s;
+}
+
+.save-btn:hover {
+  background:#444;
+  transform: scale(1.02);
+}
+
+@media(max-width:768px) {
+  body { padding:20px; }
+  h1 { font-size:3rem; }
+}
+</style>
+</head>
+<body>
+
+<h1>Wall Of Us</h1>
+<div class="wall" id="wall"></div>
+
+<button class="add-btn" id="openAdd">+</button>
+
+<!-- VIEW MODAL -->
+<div class="modal" id="viewModal">
+  <div class="modal-box">
+    <span class="close" id="closeView">✕</span>
+    <h2 id="viewTitle"></h2>
+    <p id="viewContent"></p>
+  </div>
+</div>
+
+<!-- ADD MODAL -->
+<div class="modal" id="addModal">
+  <div class="modal-box">
+    <span class="close" id="closeAdd">✕</span>
+    <input type="text" id="titleInput" placeholder="Title..." />
+    <textarea id="contentInput" placeholder="Write your note..."></textarea>
+    <button class="save-btn" id="saveBtn">Save Note</button>
+  </div>
+</div>
+
+<script>
+// =====================
+// SUPABASE
+// =====================
+const supabaseUrl = 'https://vpazkdotoxabplvfukoq.supabase.co';
+const supabaseKey = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InZwYXprZG90b3hhYnBsdmZ1a29xIiwicm9sZSI6ImFub24iLCJpYXQiOjE3Njg0MjkwOTIsImV4cCI6MjA4NDAwNTA5Mn0.3x8TVlW8kkPr9Qg0gF5Pq4V3qeszubSt2VmJi7wKzZ4';
+const client = supabase.createClient(supabaseUrl, supabaseKey);
+
+// =====================
+// ELEMENTS
+// =====================
+const wall      = document.getElementById('wall');
+const viewModal = document.getElementById('viewModal');
+const addModal  = document.getElementById('addModal');
+
+// Track which note div corresponds to the open modal
+let activeNoteEl = null;
+
+// =====================
+// LOAD NOTES
+// =====================
+async function loadNotes() {
+  wall.innerHTML = '';
+
+  const { data, error } = await client
+    .from('notes1')
+    .select('*')
+    .order('id', { ascending: false });
+
+  if (error) { console.error(error); return; }
+
+  data.forEach((note, i) => {
+    const div = document.createElement('div');
+    div.className = 'note';
+
+    // Random base rotation between -4 and +4 deg
+    const baseRot = (Math.random() * 8 - 4).toFixed(2);
+    div.style.setProperty('--base-rot', `${baseRot}deg`);
+
+    // Stagger the wind animation so they don't all sway in sync
+    div.style.animationDelay = `${(i * 0.37) % 3.5}s`;
+
+    // Only show title on the card
+    div.innerHTML = `<h2>${note.title}</h2>`;
+
+    div.onclick = () => openNote(div, note);
+    wall.appendChild(div);
+  });
+}
+
+// =====================
+// OPEN NOTE
+// =====================
+function openNote(noteEl, note) {
+  activeNoteEl = noteEl;
+
+  // 1. Pin pops + note flies away
+  noteEl.classList.add('fly-away');
+
+  // 2. After fly-away, show modal sliding in from the right (wind blew it here)
+  setTimeout(() => {
+    document.getElementById('viewTitle').innerText   = note.title;
+    document.getElementById('viewContent').innerText = note.content;
+    viewModal.classList.remove('closing');
+    viewModal.classList.add('active');
+  }, 420);
+}
+
+// =====================
+// CLOSE VIEW MODAL
+// =====================
+function closeViewModal() {
+  // 1. Wind blows modal to the left (closing)
+  viewModal.classList.add('closing');
+
+  // 2. After modal exits, wind carries the note back to its spot
+  setTimeout(() => {
+    viewModal.classList.remove('active');
+    viewModal.classList.remove('closing');
+
+    if (activeNoteEl) {
+      activeNoteEl.classList.remove('fly-away');
+      activeNoteEl.classList.add('return-home');
+
+      // After return animation, go back to normal wind sway
+      setTimeout(() => {
+        activeNoteEl.classList.remove('return-home');
+        activeNoteEl = null;
+      }, 750);
+    }
+  }, 600);
+}
+
+// =====================
+// SAVE NOTE
+// =====================
+document.getElementById('saveBtn').addEventListener('click', async () => {
+  const title   = document.getElementById('titleInput').value.trim();
+  const content = document.getElementById('contentInput').value.trim();
+
+  if (!title || !content) { alert('Fill all fields'); return; }
+
+  const { error } = await client
+    .from('notes1')
+    .insert([{ title, content }]);
+
+  if (error) { console.error(error); alert('Error saving'); return; }
+
+  document.getElementById('titleInput').value  = '';
+  document.getElementById('contentInput').value = '';
+  addModal.classList.remove('active');
+  loadNotes();
+});
+
+// =====================
+// REALTIME
+// =====================
+client
+  .channel('notes1-live')
+  .on('postgres_changes', { event:'*', schema:'public', table:'notes1' }, () => {
+    loadNotes();
+  })
+  .subscribe();
+
+// =====================
+// MODAL CONTROLS
+// =====================
+document.getElementById('openAdd').onclick  = () => addModal.classList.add('active');
+document.getElementById('closeAdd').onclick = () => addModal.classList.remove('active');
+document.getElementById('closeView').onclick = closeViewModal;
+
+viewModal.onclick = (e) => { if (e.target === viewModal) closeViewModal(); };
+addModal.onclick  = (e) => { if (e.target === addModal)  addModal.classList.remove('active'); };
+
+// =====================
+// INIT
+// =====================
+loadNotes();
+</script>
+</body>
+</html>
